@@ -84,6 +84,12 @@ const modules = [
     desc: 'Canvas 2D 转盘、服务器联动、慢响应体验优化',
     done: true,
   },
+  {
+    path: '/monopoly',
+    title: '大富翁小游戏',
+    desc: '掷骰走棋、前进后退、奖励弹窗，轻松有趣的棋盘小游戏',
+    done: true,
+  },
 ]
 </script>
 

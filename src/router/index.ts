@@ -79,6 +79,11 @@ const router = createRouter({
       name: 'wheel2d',
       component: () => import('../views/lottery/Wheel2D.vue'),
     },
+    {
+      path: '/monopoly',
+      name: 'monopoly',
+      component: () => import('../views/monopoly/Demo.vue'),
+    },
   ],
 })
 
