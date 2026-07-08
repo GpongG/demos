@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Cocos 记忆翻牌</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── Loading Screen ── */
+  #loading-screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #1a1a2e;
+    z-index: 10;
+    transition: opacity 0.6s ease;
+  }
+  #loading-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .loading-logo {
+    width: 64px; height: 64px;
+    border: 3px solid #42b883;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; margin-bottom: 24px;
+    animation: pulse-logo 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse-logo {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(66,184,131,0.4); }
+    50% { box-shadow: 0 0 20px 8px rgba(66,184,131,0.2); }
+  }
+  .loading-title {
+    font-size: 18px; font-weight: 600; margin-bottom: 20px;
+    color: #42b883;
+  }
+  .loading-bar-track {
+    width: 200px; height: 4px; background: #2a2a3e; border-radius: 2px;
+    overflow: hidden;
+  }
+  .loading-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #42b883, #34d399);
+    border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+  .loading-text {
+    margin-top: 12px; font-size: 12px; color: #888;
+  }
+
+  /* ── Game UI ── */
+  #game-container {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%; height: 100%;
+    padding: 12px;
+    gap: 12px;
+  }
+  #game-container.visible { display: flex; }
+
+  .game-header {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 340px;
+    padding: 8px 12px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .game-header .stat { display: flex; align-items: center; gap: 6px; }
+  .game-header .stat-value { color: #42b883; font-weight: 600; }
+
+  canvas {
+    border-radius: 8px;
+    background: #16213e;
+    touch-action: none;
+  }
+
+  .game-footer {
+    display: flex; gap: 8px;
+  }
+  .game-footer .hint {
+    font-size: 12px; color: #666;
+    text-align: center;
+    padding: 4px 12px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 4px;
+  }
+
+  /* ── Overlay (paused / ended) ── */
+  #overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 5;
+  }
+  #overlay.visible { display: flex; }
+  .overlay-box {
+    background: #1a1a2e; border: 1px solid #2a2a3e;
+    border-radius: 12px; padding: 24px 32px;
+    text-align: center;
+  }
+  .overlay-box h2 { font-size: 20px; margin-bottom: 8px; }
+  .overlay-box p { color: #888; font-size: 14px; margin-bottom: 16px; }
+  .overlay-btn {
+    background: #42b883; border: none; color: #fff;
+    padding: 8px 24px; border-radius: 6px; font-size: 14px;
+    cursor: pointer; transition: background 0.2s;
+  }
+  .overlay-btn:hover { background: #34d399; }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="loading-logo">🎮</div>
+  <div class="loading-title">Cocos 引擎</div>
+  <div class="loading-bar-track">
+    <div class="loading-bar-fill" id="loading-fill"></div>
+  </div>
+  <div class="loading-text" id="loading-text">正在加载资源...</div>
+</div>
+
+<!-- Overlay (Pause / Game Over) -->
+<div id="overlay">
+  <div class="overlay-box">
+    <h2 id="overlay-title">已暂停</h2>
+    <p id="overlay-desc">点击按钮继续</p>
+    <button class="overlay-btn" id="overlay-btn">继续</button>
+  </div>
+</div>
+
+<!-- Game Container -->
+<div id="game-container">
+  <div class="game-header">
+    <div class="stat">🎯 <span class="stat-value" id="score">0</span></div>
+    <div class="stat">👆 <span class="stat-value" id="moves">0</span></div>
+    <div class="stat">⏱ <span class="stat-value" id="timer">0s</span></div>
+  </div>
+  <canvas id="gameCanvas"></canvas>
+  <div class="game-footer">
+    <span class="hint">点击卡片翻牌，配对消除所有卡片</span>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// 模拟 Cocos Creator HTML5 构建的翻牌配对小游戏
+// 使用 Canvas 2D 渲染，postMessage 与宿主通信
+// ============================================================
+
+(function() {
+  'use strict';
+
+  // ── 常量 ──
+  const COLS = 4;
+  const ROWS = 2;
+  const TOTAL_CARDS = COLS * ROWS;
+  const CARD_VALUES = ['🍎', '🍊', '🍋', '🍇']; // 4 pairs = 8 cards
+
+  //canvas 会根据容器自适应调整尺寸
+  const CANVAS_RATIO = 340 / 220;
+
+  // ── DOM 引用 ──
+  const loadingScreen = document.getElementById('loading-screen');
+  const loadingFill = document.getElementById('loading-fill');
+  const loadingText = document.getElementById('loading-text');
+  const gameContainer = document.getElementById('game-container');
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const movesEl = document.getElementById('moves');
+  const timerEl = document.getElementById('timer');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayDesc = document.getElementById('overlay-desc');
+  const overlayBtn = document.getElementById('overlay-btn');
+
+  // ── 游戏状态 ──
+  let cards = [];
+  let firstIndex = -1;
+  let secondIndex = -1;
+  let isProcessing = false;
+  let matchedPairs = 0;
+  let score = 0;
+  let moves = 0;
+  let seconds = 0;
+  let timerInterval = null;
+  let isPaused = false;
+  let isGameOver = false;
+  let animFrameId = null;
+  let canvasWidth = 340;
+  let canvasHeight = 220;
+
+  // ── 加载模拟 ──
+  let loadProgress = 0;
+
+  function simulateLoading() {
+    const steps = [
+      { p: 0.15, t: '正在初始化引擎...' },
+      { p: 0.30, t: '加载资源包...' },
+      { p: 0.50, t: '编译脚本...' },
+      { p: 0.70, t: '渲染预热...' },
+      { p: 0.85, t: '准备场景...' },
+      { p: 1.00, t: '启动完成！' },
+    ];
+    let stepIdx = 0;
+    const interval = setInterval(() => {
+      loadProgress += 0.03 + Math.random() * 0.06;
+      if (loadProgress > 1) loadProgress = 1;
+      const pct = Math.round(loadProgress * 100);
+      loadingFill.style.width = pct + '%';
+      while (stepIdx < steps.length && loadProgress >= steps[stepIdx].p) {
+        loadingText.textContent = steps[stepIdx].t;
+        stepIdx++;
+      }
+      if (loadProgress >= 1) {
+        clearInterval(interval);
+        setTimeout(startGame, 400);
+      }
+    }, 120);
+  }
+
+  // ── 发送消息到父窗口 ──
+  function sendToHost(type, payload = {}) {
+    try {
+      window.parent.postMessage({
+        source: 'cocos-game',
+        type: type,
+        payload: payload,
+        timestamp: Date.now(),
+      }, '*');
+    } catch(e) {
+      // silent
+    }
+  }
+
+  // ── Canvas 尺寸适配 ──
+  function resizeCanvas() {
+    const container = gameContainer;
+    const maxW = container.clientWidth - 24;
+    const maxH = container.clientHeight - 120;
+    let w = Math.min(maxW, 340);
+    let h = w / CANVAS_RATIO;
+    if (h > maxH) {
+      h = Math.min(maxH, 220);
+      w = h * CANVAS_RATIO;
+    }
+    canvasWidth = Math.floor(w);
+    canvasHeight = Math.floor(h);
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+  }
+
+  // ── 初始化卡片 ──
+  function initCards() {
+    // 每个值出现两次
+    const deck = [...CARD_VALUES, ...CARD_VALUES];
+    // Fisher-Yates 洗牌
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    cards = deck.map((value, index) => ({
+      id: index,
+      value,
+      flipped: false,
+      matched: false,
+      // 动画参数
+      flipProgress: 0,
+      isFlipping: false,
+    }));
+    firstIndex = -1;
+    secondIndex = -1;
+    isProcessing = false;
+    matchedPairs = 0;
+    score = 0;
+    moves = 0;
+    seconds = 0;
+    isGameOver = false;
+    isPaused = false;
+  }
+
+  // ── 开始游戏 ──
+  function startGame() {
+    loadingScreen.classList.add('hidden');
+    gameContainer.classList.add('visible');
+    resizeCanvas();
+    initCards();
+    render();
+    startTimer();
+    overlay.classList.remove('visible');
+    sendToHost('game-ready', { totalCards: TOTAL_CARDS });
+  }
+
+  // ── 计时器 ──
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!isPaused && !isGameOver) {
+        seconds++;
+        updateTimerDisplay();
+      }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    if (seconds < 60) {
+      timerEl.textContent = seconds + 's';
+    } else {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      timerEl.textContent = m + 'm' + s + 's';
+    }
+  }
+
+  // ── 翻牌动画 ──
+  let flipAnimId = null;
+
+  function animateFlip(card, targetFlipped, callback) {
+    if (flipAnimId) cancelAnimationFrame(flipAnimId);
+    card.isFlipping = true;
+    const startTime = performance.now();
+    const duration = 300; // ms
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      card.flipProgress = progress;
+      render();
+      if (progress < 1) {
+        flipAnimId = requestAnimationFrame(tick);
+      } else {
+        card.flipProgress = 1;
+        card.flipped = targetFlipped;
+        card.isFlipping = false;
+        render();
+        if (callback) callback();
+      }
+    }
+    flipAnimId = requestAnimationFrame(tick);
+  }
+
+  // ── 点击处理 ──
+  function handleCanvasClick(e) {
+    if (isPaused || isGameOver || isProcessing) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+
+    // 计算点击了哪张卡片
+    const padding = 10;
+    const gap = 8;
+    const totalW = canvasWidth - padding * 2;
+    const totalH = canvasHeight - padding * 2;
+    const cardW = (totalW - gap * (COLS - 1)) / COLS;
+    const cardH = (totalH - gap * (ROWS - 1)) / ROWS;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const idx = r * COLS + c;
+        const card = cards[idx];
+        if (!card || card.matched || card.isFlipping) continue;
+
+        const cx = padding + c * (cardW + gap);
+        const cy = padding + r * (cardH + gap);
+        if (x >= cx && x <= cx + cardW && y >= cy && y <= cy + cardH) {
+          flipCard(idx);
+          return;
+        }
+      }
+    }
+  }
+
+  function flipCard(index) {
+    const card = cards[index];
+    if (!card || card.flipped || card.matched || isProcessing) return;
+
+    moves++;
+    movesEl.textContent = moves;
+
+    animateFlip(card, true, () => {
+      if (firstIndex === -1) {
+        firstIndex = index;
+      } else {
+        secondIndex = index;
+        isProcessing = true;
+        checkMatch();
+      }
+    });
+  }
+
+  function checkMatch() {
+    const card1 = cards[firstIndex];
+    const card2 = cards[secondIndex];
+
+    if (card1.value === card2.value) {
+      // 配对成功
+      setTimeout(() => {
+        card1.matched = true;
+        card2.matched = true;
+        matchedPairs++;
+        score += 10;
+        scoreEl.textContent = score;
+        movesEl.textContent = moves;
+
+        sendToHost('game-match', {
+          card1: firstIndex, card2: secondIndex,
+          value: card1.value,
+          matchedPairs, score, moves,
+        });
+
+        firstIndex = -1;
+        secondIndex = -1;
+        isProcessing = false;
+        render();
+
+        // 检查是否全部配对
+        if (matchedPairs === TOTAL_CARDS / 2) {
+          gameComplete();
+        }
+      }, 400);
+    } else {
+      // 不匹配，翻回去
+      setTimeout(() => {
+        animateFlip(card1, false, () => {});
+        animateFlip(card2, false, () => {
+          firstIndex = -1;
+          secondIndex = -1;
+          isProcessing = false;
+          render();
+        });
+      }, 800);
+    }
+    render();
+  }
+
+  function gameComplete() {
+    isGameOver = true;
+    clearInterval(timerInterval);
+    const timeStr = timerEl.textContent;
+    sendToHost('game-complete', { score, moves, time: seconds });
+    showOverlay('🎉 恭喜通关！', `得分: ${score} | 步数: ${moves} | 用时: ${timeStr}`, '再来一局', resetGame);
+  }
+
+  // ── 渲染 ──
+  function render() {
+    ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+    const padding = 10;
+    const gap = 8;
+    const totalW = canvasWidth - padding * 2;
+    const totalH = canvasHeight - padding * 2;
+    const cardW = (totalW - gap * (COLS - 1)) / COLS;
+    const cardH = (totalH - gap * (ROWS - 1)) / ROWS;
+    const radius = 6;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const idx = r * COLS + c;
+        const card = cards[idx];
+        if (!card) continue;
+
+        const x = padding + c * (cardW + gap);
+        const y = padding + r * (cardH + gap);
+
+        if (card.matched && !card.isFlipping) {
+          // 已配对 — 半透明显示
+          ctx.globalAlpha = 0.35;
+          drawRoundedRect(x, y, cardW, cardH, radius);
+          ctx.fillStyle = '#2a2a3e';
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          continue;
+        }
+
+        // 翻牌动画：模拟 3D 翻转效果
+        let flip = card.flipProgress;
+        if (!card.flipped && !card.isFlipping) flip = 0;
+        if (card.flipped && !card.isFlipping) flip = 1;
+
+        // 从背面到正面
+        const isBack = flip < 0.5;
+        const scaleX = Math.abs(Math.cos(flip * Math.PI));
+
+        ctx.save();
+        ctx.translate(x + cardW / 2, y + cardH / 2);
+        ctx.scale(scaleX, 1);
+
+        const drawX = -cardW / 2;
+        const drawY = -cardH / 2;
+
+        drawRoundedRect(drawX, drawY, cardW, cardH, radius);
+
+        if (isBack) {
+          // 卡片背面
+          ctx.fillStyle = '#42b883';
+          ctx.fill();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          // 背面图案
+          ctx.fillStyle = 'rgba(255,255,255,0.15)';
+          ctx.font = `${Math.floor(cardW * 0.3)}px serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('?', 0, 0);
+        } else {
+          // 卡片正面
+          ctx.fillStyle = '#0f3460';
+          ctx.fill();
+          ctx.strokeStyle = '#1a5276';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.font = `${Math.floor(cardH * 0.5)}px serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(card.value, 0, 2);
+        }
+
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawRoundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // ── Overlay ──
+  function showOverlay(title, desc, btnText, callback) {
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    overlayBtn.textContent = btnText;
+    overlay.classList.add('visible');
+    overlayBtn.onclick = () => {
+      overlay.classList.remove('visible');
+      if (callback) callback();
+    };
+  }
+
+  // ── 宿主命令处理 ──
+  function handleHostCommand(event) {
+    const msg = event.data;
+    if (!msg || msg.source !== 'cocos-host') return;
+
+    switch (msg.action) {
+      case 'pause':
+        if (!isGameOver && !isPaused) {
+          isPaused = true;
+          showOverlay('⏸ 已暂停', '点击继续游戏', '继续', () => {
+            isPaused = false;
+            sendToHost('game-resumed');
+          });
+          sendToHost('game-paused');
+        }
+        break;
+
+      case 'resume':
+        if (isPaused) {
+          isPaused = false;
+          overlay.classList.remove('visible');
+          sendToHost('game-resumed');
+        }
+        break;
+
+      case 'reset':
+        resetGame();
+        break;
+
+      case 'get-state':
+        sendToHost('game-state', {
+          score, moves, seconds,
+          matchedPairs,
+          totalPairs: TOTAL_CARDS / 2,
+          isPaused, isGameOver,
+        });
+        break;
+    }
+  }
+
+  function resetGame() {
+    clearInterval(timerInterval);
+    overlay.classList.remove('visible');
+    isPaused = false;
+    isGameOver = false;
+    firstIndex = -1;
+    secondIndex = -1;
+    isProcessing = false;
+    initCards();
+    score = 0;
+    moves = 0;
+    seconds = 0;
+    scoreEl.textContent = '0';
+    movesEl.textContent = '0';
+    timerEl.textContent = '0s';
+    startTimer();
+    render();
+    sendToHost('game-reset');
+  }
+
+  // ── 窗口大小变化 ──
+  let resizeTimeout = null;
+  function onResize() {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(() => {
+      resizeCanvas();
+      render();
+    }, 150);
+  }
+
+  // ── 初始化 ──
+  function init() {
+    window.addEventListener('message', handleHostCommand);
+    canvas.addEventListener('click', handleCanvasClick);
+    window.addEventListener('resize', onResize);
+
+    // 通知宿主游戏已挂载
+    sendToHost('game-mounted', {});
+
+    // 开始模拟加载
+    simulateLoading();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

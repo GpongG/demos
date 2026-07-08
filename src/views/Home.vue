@@ -96,6 +96,12 @@ const modules = [
     desc: '互动式年度回顾，点击下一步逐节展开你的编码故事',
     done: true,
   },
+  {
+    path: '/cocos-game',
+    title: 'Cocos 游戏集成',
+    desc: 'iframe 嵌入 Cocos Creator HTML5 游戏，postMessage 生命周期管理与通信',
+    done: true,
+  },
 ]
 </script>
 
