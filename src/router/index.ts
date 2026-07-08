@@ -84,6 +84,11 @@ const router = createRouter({
       name: 'monopoly',
       component: () => import('../views/monopoly/Demo.vue'),
     },
+    {
+      path: '/annual-report',
+      name: 'annual-report',
+      component: () => import('../views/annual-report/Demo.vue'),
+    },
   ],
 })
 

@@ -90,6 +90,12 @@ const modules = [
     desc: '掷骰走棋、前进后退、奖励弹窗，轻松有趣的棋盘小游戏',
     done: true,
   },
+  {
+    path: '/annual-report',
+    title: '年度开发者报告',
+    desc: '互动式年度回顾，点击下一步逐节展开你的编码故事',
+    done: true,
+  },
 ]
 </script>
 
