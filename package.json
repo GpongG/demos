@@ -15,7 +15,9 @@
     "echarts": "^6.1.0",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
+    "svga.lite": "^1.6.1",
     "three": "^0.185.0",
+    "video-animation-player": "^1.0.5",
     "vue": "^3.5.0",
     "vue-router": "^4.4.0",
     "vue-virtual-scroller": "^3.0.4"

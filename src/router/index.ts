@@ -94,6 +94,11 @@ const router = createRouter({
       name: 'cocos-game',
       component: () => import('../views/cocos-game/Demo.vue'),
     },
+    {
+      path: '/animation-player',
+      name: 'animation-player',
+      component: () => import('../views/animation-player/Demo.vue'),
+    },
   ],
 })
 

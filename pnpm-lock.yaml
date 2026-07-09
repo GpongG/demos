@@ -20,9 +20,15 @@ dependencies:
   jsonwebtoken:
     specifier: ^9.0.3
     version: 9.0.3
+  svga.lite:
+    specifier: ^1.6.1
+    version: 1.6.1
   three:
     specifier: ^0.185.0
     version: 0.185.0
+  video-animation-player:
+    specifier: ^1.0.5
+    version: 1.0.5
   vue:
     specifier: ^3.5.0
     version: 3.5.0(typescript@5.6.2)
@@ -1840,6 +1846,10 @@ packages:
     engines: {node: '>= 0.8'}
     dev: false
 
+  /svga.lite@1.6.1:
+    resolution: {integrity: sha512-imw16yqYG13i6gTmSIvFeZWiJ8o/S+WkmmA/qtCjV8GZqfFdOIB7KG3GBG3NrcMylXTf25nvHO/5Fed4l4AITg==}
+    dev: false
+
   /three@0.185.0:
     resolution: {integrity: sha512-+yRrcRO2iZa8uzvNNl0d7cL4huhgKgBvVJ0njcTe8xFqZ6DMAFZdCKDP91SEAuj25bNAj7k1QQdf+srZywVK6w==}
     dev: false
@@ -1890,6 +1900,10 @@ packages:
   /vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
     engines: {node: '>= 0.8'}
+    dev: false
+
+  /video-animation-player@1.0.5:
+    resolution: {integrity: sha512-KLz+uL6zojOYXEPFxL2AB0iKSLHnmKQPBnXmFWHpGtAdB6/j9EWCbWcUDCg0KVOBTFRHa2UfiSNK0y1I+LEfpA==}
     dev: false
 
   /vite@5.4.0:

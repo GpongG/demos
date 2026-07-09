@@ -102,6 +102,12 @@ const modules = [
     desc: 'iframe 嵌入 Cocos Creator HTML5 游戏，postMessage 生命周期管理与通信',
     done: true,
   },
+  {
+    path: '/animation-player',
+    title: 'SVGA & VAP 动效播放',
+    desc: 'SVGA Canvas 渲染 vs VAP WebGL 渲染，动效播放能力对比展示',
+    done: true,
+  },
 ]
 </script>
 
