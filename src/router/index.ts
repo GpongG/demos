@@ -99,6 +99,11 @@ const router = createRouter({
       name: 'animation-player',
       component: () => import('../views/animation-player/Demo.vue'),
     },
+    {
+      path: '/image-lazy-load',
+      name: 'image-lazy-load',
+      component: () => import('../views/image-lazy-load/Demo.vue'),
+    },
   ],
 })
 
