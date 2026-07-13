@@ -17,6 +17,7 @@ import { createSVGAPlayer, createVAPPlayer, type AnimationPlayerControls } from 
 // ============================================================================
 
 const SVGA_SAMPLES = [
+  { label: '月饼', url: 'https://ufile.17sing.tw/uc/svga/4342b6be310fbab705d02c2bd1576e55_1725438410.svga' },
   { label: '天使 (angel)', url: 'https://raw.githubusercontent.com/svga/SVGAPlayer-Web-Lite/master/__test__/svga/angel.svga' },
   { label: '爱心 (TwitterHeart)', url: 'https://raw.githubusercontent.com/svga/SVGAPlayer-Web-Lite/master/__test__/svga/TwitterHeart.svga' },
   { label: '声波 (soundwave)', url: 'https://raw.githubusercontent.com/svga/SVGAPlayer-Web-Lite/master/__test__/svga/soundwave.svga' },
@@ -74,6 +75,28 @@ const svgaStatusColor: Record<string, string> = {
   error: '#e06c75',
 }
 
+/** 是否已加载动画（区分「初始 idle」和「加载完成后的 idle」） */
+const svgaLoaded = ref(false)
+
+// ============================================================================
+// SVGA 优化选项
+// ============================================================================
+
+const svgaFrameSkip = ref(1)
+const svgaCacheFrames = ref(false)
+const svgaUseWorker = ref(false)
+const svgaUseObserver = ref(false)
+const svgaSegments = ref(false)
+const svgaSegmentUrls = ref('')
+const svgaAutoSplit = ref(false)
+const svgaMaxFrames = ref(50)
+
+const frameSkipOptions = [
+  { label: '1x', value: 1, desc: '全帧率' },
+  { label: '2x', value: 2, desc: '半帧率' },
+  { label: '3x', value: 3, desc: '1/3 帧率' },
+]
+
 // ============================================================================
 // VAP 状态
 // ============================================================================
@@ -105,14 +128,21 @@ const vapStatusColor: Record<string, string> = {
   error: '#e06c75',
 }
 
+const vapLoaded = ref(false)
+
 // ============================================================================
 // 初始化播放器
 // ============================================================================
 
 onMounted(() => {
-  // SVGA — 传入 canvas 元素
+  // SVGA — 传入 canvas 元素，附带优化选项
   if (svgaCanvas.value) {
-    svgaPlayer = createSVGAPlayer(svgaCanvas.value)
+    svgaPlayer = createSVGAPlayer(svgaCanvas.value, {
+      frameSkip: svgaFrameSkip.value,
+      cacheFrames: svgaCacheFrames.value,
+      useWorker: svgaUseWorker.value,
+      useObserver: svgaUseObserver.value,
+    })
     // 同步响应式状态
     syncSVGAState()
   }
@@ -151,16 +181,31 @@ function syncVAPState() {
 
 async function loadSVGA() {
   if (!svgaPlayer) return
+  // 同步当前优化选项到播放器
+  const segments = svgaSegments.value
+    ? svgaSegmentUrls.value.split('\n').map(s => s.trim()).filter(Boolean)
+    : []
+  svgaPlayer.updateOptions({
+    frameSkip: svgaFrameSkip.value,
+    cacheFrames: svgaCacheFrames.value,
+    useWorker: svgaUseWorker.value,
+    useObserver: svgaUseObserver.value,
+    segments: segments.length > 1 ? segments : undefined,
+    autoSplit: svgaAutoSplit.value,
+    maxFramesPerSegment: svgaMaxFrames.value,
+  })
   try {
-    await svgaPlayer.load(svgaUrl.value)
+    const url = segments.length > 1 ? segments[0] : svgaUrl.value
+    await svgaPlayer.load(url)
+    svgaLoaded.value = true
   } catch {
     // error already set in composable
   }
   syncSVGAState()
 }
 
-function playSVGA() {
-  svgaPlayer?.start()
+async function playSVGA() {
+  await svgaPlayer?.start()
   syncSVGAState()
 }
 
@@ -191,6 +236,7 @@ async function loadVAP() {
   if (!vapPlayer) return
   try {
     await vapPlayer.load(vapUrl.value, vapConfigUrl.value || undefined)
+    vapLoaded.value = true
   } catch {
     // error already set in composable
   }
@@ -289,13 +335,13 @@ function formatTime(date: Date) {
 
         <!-- 控制按钮 -->
         <div class="controls">
-          <button class="btn btn-primary" :disabled="svgaStatus !== 'idle' && svgaStatus !== 'paused' && svgaStatus !== 'stopped' && svgaStatus !== 'ended'" @click="playSVGA">
+          <button class="btn btn-primary" :disabled="!svgaLoaded || svgaStatus === 'loading'" @click="playSVGA">
             ▶ 播放
           </button>
-          <button class="btn btn-ghost" :disabled="svgaStatus !== 'playing'" @click="pauseSVGA">
+          <button class="btn btn-ghost" :disabled="!svgaLoaded || svgaStatus !== 'playing'" @click="pauseSVGA">
             ⏸ 暂停
           </button>
-          <button class="btn btn-ghost" :disabled="svgaStatus === 'idle'" @click="stopSVGA">
+          <button class="btn btn-ghost" :disabled="!svgaLoaded || svgaStatus === 'loading'" @click="stopSVGA">
             ⏹ 停止
           </button>
         </div>
@@ -308,6 +354,87 @@ function formatTime(date: Date) {
             <span>加载中...</span>
           </div>
         </div>
+
+        <!-- ⚙️ 优化设置 -->
+        <details class="opt-panel">
+          <summary class="opt-summary">⚙️ 优化设置</summary>
+          <div class="opt-body">
+            <!-- 跳帧渲染 -->
+            <div class="opt-group">
+              <label class="opt-label">跳帧渲染</label>
+              <div class="opt-btns">
+                <button
+                  v-for="opt in frameSkipOptions"
+                  :key="opt.value"
+                  class="opt-btn"
+                  :class="{ active: svgaFrameSkip === opt.value }"
+                  @click="svgaFrameSkip = opt.value"
+                >
+                  {{ opt.label }}
+                  <span class="opt-desc">{{ opt.desc }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 开关选项 -->
+            <div class="opt-switches">
+              <label class="switch-row">
+                <span>帧缓存 <code>cacheFrames</code></span>
+                <input type="checkbox" v-model="svgaCacheFrames" />
+                <span class="switch-slider" />
+              </label>
+              <label class="switch-row">
+                <span>WebWorker 解析 <code>useWorker</code></span>
+                <input type="checkbox" v-model="svgaUseWorker" />
+                <span class="switch-slider" />
+              </label>
+              <label class="switch-row">
+                <span>离开视口暂停 <code>useObserver</code></span>
+                <input type="checkbox" v-model="svgaUseObserver" />
+                <span class="switch-slider" />
+              </label>
+              <label class="switch-row">
+                <span>分片播放 <code>segments</code></span>
+                <input type="checkbox" v-model="svgaSegments" />
+                <span class="switch-slider" />
+              </label>
+            </div>
+
+            <!-- 分片 URL 输入 -->
+            <div v-if="svgaSegments" class="opt-group">
+              <label class="opt-label">每行一个 SVGA 地址，播完自动播下一段</label>
+              <textarea
+                v-model="svgaSegmentUrls"
+                class="segments-input"
+                placeholder="https://.../seg1.svga&#10;https://.../seg2.svga&#10;https://.../seg3.svga"
+                rows="4"
+              />
+            </div>
+
+            <!-- 自动分段 -->
+            <div class="opt-group">
+              <label class="switch-row">
+                <span>自动分段 <code>autoSplit</code></span>
+                <input type="checkbox" v-model="svgaAutoSplit" />
+                <span class="switch-slider" />
+              </label>
+              <div v-if="svgaAutoSplit" class="opt-merge">
+                <label class="opt-label">每段最大帧数</label>
+                <input
+                  v-model.number="svgaMaxFrames"
+                  type="range"
+                  min="10"
+                  max="200"
+                  step="10"
+                  class="range-input"
+                />
+                <span class="range-value">{{ svgaMaxFrames }} 帧</span>
+              </div>
+            </div>
+
+            <p class="opt-hint">修改后点击「加载」重新加载动画使设置生效</p>
+          </div>
+        </details>
 
         <!-- 事件日志 -->
         <div class="log-section">
@@ -370,13 +497,13 @@ function formatTime(date: Date) {
 
         <!-- 控制按钮 -->
         <div class="controls">
-          <button class="btn btn-primary" :disabled="vapStatus !== 'idle' && vapStatus !== 'paused' && vapStatus !== 'stopped' && vapStatus !== 'ended'" @click="playVAP">
+          <button class="btn btn-primary" :disabled="!vapLoaded || vapStatus === 'loading'" @click="playVAP">
             ▶ 播放
           </button>
-          <button class="btn btn-ghost" :disabled="vapStatus !== 'playing'" @click="pauseVAP">
+          <button class="btn btn-ghost" :disabled="!vapLoaded || vapStatus !== 'playing'" @click="pauseVAP">
             ⏸ 暂停
           </button>
-          <button class="btn btn-ghost" :disabled="vapStatus === 'idle'" @click="stopVAP">
+          <button class="btn btn-ghost" :disabled="!vapLoaded || vapStatus === 'loading'" @click="stopVAP">
             ⏹ 停止
           </button>
         </div>
@@ -782,6 +909,205 @@ function formatTime(date: Date) {
   font-size: 14px;
   padding: 20px;
   text-align: center;
+}
+
+/* ============================================================ */
+/* 优化设置面板                                                   */
+/* ============================================================ */
+
+.opt-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #111;
+  overflow: hidden;
+}
+
+.opt-summary {
+  padding: 10px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text-muted);
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.opt-summary:hover {
+  color: var(--text);
+}
+
+.opt-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opt-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.opt-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.opt-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.opt-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.opt-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.opt-btn.active {
+  background: var(--primary);
+  color: #000;
+  border-color: var(--primary);
+}
+
+.opt-btn.active .opt-desc {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.opt-desc {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.opt-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch-row code {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.switch-row input[type="checkbox"] {
+  display: none;
+}
+
+.switch-slider {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.switch-slider::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.2s, background 0.2s;
+}
+
+.switch-row input:checked + .switch-slider {
+  background: var(--primary);
+}
+
+.switch-row input:checked + .switch-slider::after {
+  transform: translateX(16px);
+  background: #000;
+}
+
+.opt-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  margin: 0;
+}
+
+.segments-input {
+  width: 100%;
+  padding: 8px 10px;
+  background: #0a0a0a;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 12px;
+  font-family: monospace;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.segments-input:focus {
+  border-color: var(--primary);
+}
+
+.opt-merge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.opt-merge .opt-label {
+  white-space: nowrap;
+}
+
+.range-input {
+  flex: 1;
+  height: 4px;
+  appearance: none;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+
+.range-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary);
+  cursor: pointer;
+}
+
+.range-value {
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 50px;
+  text-align: right;
 }
 
 /* ============================================================ */

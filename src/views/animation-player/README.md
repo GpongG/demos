@@ -122,6 +122,70 @@ vap.play({ container, src, config, ... })
 - 4 个 VAP 预设（来自 Tencent/vap 官方仓库）
 - 所有动画文件通过 GitHub Raw CDN 加载
 
+### 4.5 自动分段播放（auto-split）
+
+解决长动画在低端机上的内存问题：将一个大 SVGA 文件在解析后按帧数自动切分为多段，每段独立 Player 实例播放，播完销毁再播下一段，避免单次占用大量内存。
+
+**核心原理**：
+
+```typescript
+function splitVideoEntity(full: VideoEntity, maxFrames: number): VideoEntity[] {
+  const total = full.frames
+  const segments: VideoEntity[] = []
+
+  for (let start = 0; start < total; start += maxFrames) {
+    const end = Math.min(start + maxFrames, total)
+
+    // 每个 sprite 只保留 [start, end) 范围内的帧
+    const segSprites = full.sprites.map(sprite => ({
+      ...sprite,
+      frames: sprite.frames.slice(start, end),
+    }))
+
+    segments.push({
+      ...full,                   // 复用 images、dynamicElements 等元数据
+      frames: end - start,       // 更新帧数
+      sprites: segSprites,       // 裁剪后的精灵帧
+    })
+  }
+  return segments
+}
+```
+
+**加载流程**：
+
+```
+load(url)
+  → downloader.get(url)             下载完整 .svga 文件（仅一次）
+  → parser.do(fileData)             解析为完整 VideoEntity
+  → splitVideoEntity(entity, 50)    按每段 50 帧切分
+  → loadSegment(segments[0])        创建 Player 挂载第一段
+  → player.$on('end')               一段播完
+    → destroy() 释放 Player         ← 关键：释放内存
+    → loadSegment(segments[1])      挂载下一段
+    → 循环直到全部播完
+```
+
+**关键设计**：
+
+| 设计点 | 说明 |
+|--------|------|
+| **不复重下载** | 只下载和解析一次，切分在内存中完成，不额外请求 |
+| **不复重解析** | 切分后的 VideoEntity 直接 `mount()`，无需再次 `parser.do()` |
+| **内存及时释放** | 每段播完后 `player.destroy()` + 置空引用，GC 可回收 |
+| **自动重播** | 全部播完后点击播放，`start()` 检测 `isAutoSplitMode`，从第一段重新开始 |
+| **可调阈值** | UI 滑块调节每段最大帧数（10-200），粒度越细内存越低但切换越频繁 |
+
+**适用场景**：帧数 > 100 的长动画，在低端机（Android 微信浏览器、旧 iPhone）上内存敏感时启用。
+
+**与其他优化的关系**：
+
+```
+autoSplit + cacheFrames:    每段小，帧缓存总内存可控
+autoSplit + frameSkip:      每段帧数进一步减少，适合极限低端机
+autoSplit + useWorker:      解析不阻塞 UI，大文件下推荐开启
+```
+
 ---
 
 ## 5. Bug 修复记录

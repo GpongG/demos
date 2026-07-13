@@ -109,9 +109,9 @@ const modules = [
     done: true,
   },
   {
-    path: '/image-lazy-load',
-    title: '图片懒加载',
-    desc: 'Native loading="lazy" vs IntersectionObserver 自实现，骨架屏占位、加载淡入、错误回退',
+    path: '/flex-layout',
+    title: 'Flexbox 布局',
+    desc: '弹性项目控制、排列对齐、常见布局模式，交互式学习 CSS Flexbox',
     done: true,
   },
 ]
