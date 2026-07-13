@@ -104,6 +104,11 @@ const router = createRouter({
       name: 'flex-layout',
       component: () => import('../views/flex-layout/Demo.vue'),
     },
+    {
+      path: '/es6-features',
+      name: 'es6-features',
+      component: () => import('../views/es6-features/Demo.vue'),
+    },
   ],
 })
 

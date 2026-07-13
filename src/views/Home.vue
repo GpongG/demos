@@ -114,6 +114,12 @@ const modules = [
     desc: '弹性项目控制、排列对齐、常见布局模式，交互式学习 CSS Flexbox',
     done: true,
   },
+  {
+    path: '/es6-features',
+    title: 'ES6+ 新特性展示',
+    desc: '箭头函数、解构、Promise、Proxy、Class 等 ES2015~ES2023 特性交互演示',
+    done: true,
+  },
 ]
 </script>
 
