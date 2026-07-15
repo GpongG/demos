@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
 const modules = [
   {
     path: '/websocket',
@@ -175,7 +176,7 @@ const modules = [
       <a
         v-for="m in modules.filter(m => m.external)"
         :key="m.path"
-        :href="m.path"
+        :href="baseUrl + m.path"
         class="card"
       >
         <div class="card-header">

@@ -1610,7 +1610,7 @@ window.addEventListener('orientationchange', () => {
       : ' | 100dvh: ❌ 不可用，需 JS 降级'}
   </div>
   <div class="vh-test-link">
-    🧪 <a href="/100vh-test.html">打开独立测试页 ↗</a>
+    🧪 <a :href="import.meta.env.BASE_URL + '100vh-test.html'">打开独立测试页 ↗</a>
     — 在 iOS Safari 中滚动观察地址栏收起/展开效果
   </div>
 </div>`,
@@ -1754,7 +1754,7 @@ const safeBottom = getComputedStyle(document.documentElement)
     ${/iPhone|iPad|iPod/.test(navigator.userAgent) ? '| ⚠️ iOS focus 需用户手势触发' : '| ✅ 非 iOS'}
   </div>
   <div class="vh-test-link">
-    🧪 <a href="/keyboard-test.html">打开独立测试页 ↗ (支持键盘模拟)</a>
+    🧪 <a :href="import.meta.env.BASE_URL + 'keyboard-test.html'">打开独立测试页 ↗ (支持键盘模拟)</a>
     — 在 iOS/Android 真机上交互测试 5 大键盘兼容场景
   </div>
 </div>`,
