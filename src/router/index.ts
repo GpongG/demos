@@ -114,6 +114,11 @@ const router = createRouter({
       name: 'compatibility',
       component: () => import('../views/compatibility/Demo.vue'),
     },
+    {
+      path: '/webgl',
+      name: 'webgl',
+      component: () => import('../views/webgl/Demo.vue'),
+    },
   ],
 })
 

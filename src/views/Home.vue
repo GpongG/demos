@@ -127,6 +127,12 @@ const modules = [
     done: true,
   },
   {
+    path: '/webgl',
+    title: 'WebGL 图形渲染',
+    desc: '原生 WebGL API vs Three.js，着色器、3D 场景、光照材质动画效果交互展示',
+    done: true,
+  },
+  {
     path: '/100vh-test.html',
     title: '100vh 地址栏测试',
     desc: '独立测试页：在 iOS Safari 中滚动观察 100vh 地址栏收起/展开时的布局变化',
