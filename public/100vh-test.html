@@ -19,8 +19,7 @@
     .app {
       display: flex;
       flex-direction: column;
-      height: 100vh;
-      height: 100dvh;
+      height: 100vh;   /* 问题 Tab 用此值，地址栏展开时底部被截断 */
       overflow: hidden;
     }
 
@@ -157,27 +156,6 @@
     }
     .code-hint .hl { color: #98c379; }
 
-    /* 问题区的遮挡模拟 */
-    .mask-area {
-      width: 100%;
-      max-width: 240px;
-      background: repeating-linear-gradient(
-        -45deg,
-        rgba(198,40,40,0.3),
-        rgba(198,40,40,0.3) 4px,
-        rgba(198,40,40,0.15) 4px,
-        rgba(198,40,40,0.15) 8px
-      );
-      border-radius: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 600;
-      color: #ef9a9a;
-      transition: height 0.3s;
-    }
-
     /* ========== 底部状态 ========== */
     .footer {
       flex-shrink: 0;
@@ -245,11 +223,10 @@
       <div class="big-icon">📵</div>
       <div class="big-text">height: 100vh</div>
       <div class="sub-text">
-        地址栏<span id="actionText">收起</span>时底部被截断<br>
-        滚动时反复跳动
+        当前容器高度固定为 100vh<br>
+        地址栏展开时底部被截断 ↓
       </div>
       <span class="badge bad">❌ 有兼容问题</span>
-      <div class="mask-area" id="maskArea">⛔ 地址栏区域 — 内容被遮挡</div>
       <div class="code-hint">
         <span class="hl">height:</span> 100vh;
       </div>
@@ -303,6 +280,26 @@
 
   // ===== Tab 切换 =====
   let currentView = 'problem'
+  const app = document.querySelector('.app')
+
+  function applyHeight(view) {
+    const ih = window.innerHeight
+    switch (view) {
+      case 'problem':
+        // 只使用 100vh — 地址栏展开时底部被截断
+        app.style.height = ''
+        app.style.removeProperty('height')
+        break
+      case 'fixed-css':
+        // 使用 100dvh — 动态跟随地址栏
+        app.style.height = '100dvh'
+        break
+      case 'js-fix':
+        // JS 动态计算 — window.innerHeight
+        app.style.height = ih + 'px'
+        break
+    }
+  }
 
   document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -317,6 +314,7 @@
       $(`view${map[view]}`).classList.add('active')
 
       currentView = view
+      applyHeight(view)
     })
   })
 
@@ -332,9 +330,10 @@
     $('footerVv').textContent = Math.round(realVv) + 'px'
     $('footerIh').textContent = window.innerHeight + 'px'
 
-    const diff = window.innerHeight - realVv
-    $('maskArea').style.height = diff > 20 ? 46 : '0px'
-    $('actionText').textContent = diff > 20 ? '收起' : '展开'
+    // JS 方案时实时更新高度
+    if (currentView === 'js-fix') {
+      app.style.height = window.innerHeight + 'px'
+    }
   }
 
   $('refreshBtn').addEventListener('click', updateUI)
