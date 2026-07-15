@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>100vh 地址栏问题测试</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow-y: auto;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+    }
+
+    /* ========== 整体一屏布局 ========== */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* 触发 iOS 地址栏收起的 scroll 引子 */
+    .scroll-trigger {
+      height: 2px;
+      width: 1px;
+      background: transparent;
+    }
+
+    /* ========== 顶部栏 ========== */
+    .header {
+      flex-shrink: 0;
+      padding: 14px 16px 10px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .header p {
+      font-size: 12px;
+      color: rgba(255,255,255,0.45);
+      margin-top: 2px;
+    }
+
+    /* ========== 模拟开关 ========== */
+    .sim-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .sim-label {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+      transition: color 0.3s;
+    }
+    .sim-label.active { color: #ffd700; font-weight: 600; }
+
+    .sim-toggle {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 13px;
+      cursor: pointer;
+      transition: background 0.3s;
+      flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sim-toggle.on { background: #f39c12; }
+    .sim-toggle::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.3s;
+    }
+    .sim-toggle.on::after { transform: translateX(22px); }
+
+    .sim-indicator {
+      font-size: 12px;
+      font-weight: 600;
+      min-width: 80px;
+      text-align: center;
+    }
+    .sim-indicator.expanded { color: #4fc3f7; }
+    .sim-indicator.collapsed { color: #ffd700; }
+
+    /* ========== 数据面板 ========== */
+    .data-bar {
+      flex-shrink: 0;
+      display: flex;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .data-item {
+      flex: 1;
+      text-align: center;
+      padding: 6px 4px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 6px;
+    }
+    .data-item .d-label {
+      font-size: 9px;
+      color: rgba(255,255,255,0.35);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .data-item .d-value {
+      font-size: 16px;
+      font-weight: 700;
+      margin-top: 2px;
+      font-family: 'SF Mono', 'JetBrains Mono', monospace;
+    }
+    .data-item .d-value.changed { color: #ffd700; }
+
+    /* ========== 对比区 ========== */
+    .compare {
+      flex: 1;
+      display: flex;
+      gap: 0;
+      min-height: 0;
+    }
+    .compare-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .compare-col + .compare-col {
+      border-left: 2px solid rgba(255,255,255,0.08);
+    }
+
+    .col-label {
+      flex-shrink: 0;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 4px;
+      letter-spacing: 0.3px;
+    }
+    .col-label.problem { background: rgba(198,40,40,0.2); color: #ef9a9a; }
+    .col-label.fixed-css { background: rgba(45,106,79,0.2); color: #a5d6a7; }
+
+    .col-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px;
+      text-align: center;
+      transition: all 0.3s;
+      min-height: 0;
+    }
+
+    .col-content.problem {
+      background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    }
+    .col-content.problem .bottom-mask {
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(198,40,40,0.3),
+        rgba(198,40,40,0.3) 4px,
+        rgba(198,40,40,0.15) 4px,
+        rgba(198,40,40,0.15) 8px
+      );
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #ef9a9a;
+      transition: height 0.3s;
+      flex-shrink: 0;
+    }
+
+    .col-content.fixed-css {
+      background: linear-gradient(180deg, #1b4332 0%, #2d6a4f 50%, #40916c 100%);
+    }
+    .col-content.fixed-css .safe-bottom {
+      width: 100%;
+      background: rgba(0,0,0,0.2);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.6);
+      transition: height 0.3s;
+      flex-shrink: 0;
+    }
+
+    .big-icon { font-size: 32px; }
+    .big-text { font-size: 20px; font-weight: 700; }
+    .sub-text { font-size: 11px; color: rgba(255,255,255,0.5); line-height: 1.5; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .badge.bad { background: rgba(198,40,40,0.25); color: #ef9a9a; }
+    .badge.good { background: rgba(45,106,79,0.25); color: #a5d6a7; }
+
+    /* ========== 底部状态 ========== */
+    .footer {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+    }
+    .footer .highlight {
+      color: #4a90d9;
+      font-weight: 600;
+    }
+    .footer button {
+      padding: 4px 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.06);
+      color: #eee;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .footer button:active { background: rgba(255,255,255,0.12); }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ====== 顶栏 ====== -->
+  <div class="header">
+    <h1>📏 100vh 地址栏测试</h1>
+    <p>切换开关模拟地址栏收起/展开，一屏内直观对比</p>
+  </div>
+
+  <!-- ====== 模拟开关 ====== -->
+  <div class="sim-bar">
+    <span class="sim-label" id="labelExpand">展开</span>
+    <div class="sim-toggle" id="simToggle"></div>
+    <span class="sim-label active" id="labelCollapse">收起</span>
+    <span class="sim-indicator collapsed" id="simIndicator">地址栏已收起</span>
+  </div>
+
+  <!-- ====== 数据面板 ====== -->
+  <div class="data-bar">
+    <div class="data-item">
+      <div class="d-label">visualViewport</div>
+      <div class="d-value changed" id="dVv">—</div>
+    </div>
+    <div class="data-item">
+      <div class="d-label">innerHeight</div>
+      <div class="d-value" id="dIh">—</div>
+    </div>
+    <div class="data-item">
+      <div class="d-label">100dvh</div>
+      <div class="d-value" id="dDvh">—</div>
+    </div>
+  </div>
+
+  <!-- ====== 左右对比 ====== -->
+  <div class="compare">
+    <!-- 左: 问题区 -->
+    <div class="compare-col">
+      <div class="col-label problem">❌ 问题: height: 100vh</div>
+      <div class="col-content problem" id="problemCol">
+        <div class="big-icon">📵</div>
+        <div class="big-text">100vh</div>
+        <div class="sub-text">
+          地址栏<span id="problemAction">收起</span>时底部被截断
+        </div>
+        <span class="badge bad">❌ 有兼容问题</span>
+        <div class="bottom-mask" id="bottomMask">
+          ⛔ 地址栏区域 — 内容被遮挡
+        </div>
+      </div>
+    </div>
+
+    <!-- 右: 方案区 -->
+    <div class="compare-col">
+      <div class="col-label fixed-css">✅ 方案: height: 100dvh</div>
+      <div class="col-content fixed-css" id="fixedCol">
+        <div class="big-icon">📱</div>
+        <div class="big-text">100dvh</div>
+        <div class="sub-text">
+          自动跟随地址栏 · 无抖动
+        </div>
+        <span class="badge good">✅ 地址栏安全</span>
+        <div class="safe-bottom" id="safeBottom">
+          ✅ 始终可见
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 底部 ====== -->
+  <div class="footer">
+    <span>视口: <span id="footerVv" class="highlight">—</span></span>
+    <span>innerHeight: <span id="footerIh" class="highlight">—</span></span>
+    <button id="refreshBtn">🔄 刷新</button>
+  </div>
+</div>
+
+<!-- 滚动引子 — 让 iOS Safari 地址栏可以收起/展开 -->
+<div class="scroll-trigger"></div>
+<div style="text-align:center;font-size:10px;color:rgba(255,255,255,0.2);padding:4px;">↑ 向下轻滑触发地址栏收起</div>
+
+<script>
+  const $ = id => document.getElementById(id)
+  let collapsed = true // 默认地址栏收起
+
+  function updateUI() {
+    const vv = window.visualViewport
+    const realVv = vv ? vv.height : window.innerHeight
+    const simKb = collapsed ? 0 : 60
+    const simVv = realVv - simKb
+
+    // 数据面板
+    $('dVv').textContent = Math.round(simVv) + 'px'
+    $('dIh').textContent = window.innerHeight + 'px'
+    $('dDvh').textContent = CSS.supports('height', '100dvh') ? '✅' : '❌'
+
+    // footer
+    $('footerVv').textContent = Math.round(simVv) + 'px'
+    $('footerIh').textContent = window.innerHeight + 'px'
+
+    // 遮罩块高度
+    const maskH = collapsed ? 0 : 46
+    $('bottomMask').style.height = maskH + 'px'
+    $('safeBottom').style.height = maskH + 'px'
+
+    // 文案
+    $('problemAction').textContent = collapsed ? '收起' : '展开'
+
+    // 开关样式
+    const toggle = $('simToggle')
+    toggle.classList.toggle('on', collapsed)
+
+    const indicator = $('simIndicator')
+    indicator.className = 'sim-indicator ' + (collapsed ? 'collapsed' : 'expanded')
+    indicator.textContent = collapsed ? '地址栏已收起 ✓' : '地址栏已展开'
+
+    $('labelExpand').className = 'sim-label' + (collapsed ? '' : ' active')
+    $('labelCollapse').className = 'sim-label' + (collapsed ? ' active' : '')
+  }
+
+  $('simToggle').addEventListener('click', () => {
+    collapsed = !collapsed
+    updateUI()
+  })
+
+  $('refreshBtn').addEventListener('click', updateUI)
+
+  const vv = window.visualViewport
+  if (vv) vv.addEventListener('resize', updateUI)
+  else window.addEventListener('resize', updateUI)
+  window.addEventListener('orientationchange', () => setTimeout(updateUI, 200))
+
+  updateUI()
+</script>
+</body>
+</html>

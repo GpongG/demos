@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>100vh 地址栏问题测试</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      overflow-x: hidden;
+    }
+
+    /* ========== 说明栏 ========== */
+    .header {
+      padding: 20px 16px 12px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .header p {
+      font-size: 13px;
+      color: rgba(255,255,255,0.5);
+      line-height: 1.5;
+    }
+    .header .instruction {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 204, 0, 0.12);
+      border: 1px solid rgba(255, 204, 0, 0.25);
+      border-radius: 8px;
+      font-size: 13px;
+      color: #ffd700;
+      text-align: left;
+      line-height: 1.6;
+    }
+
+    /* ========== 场景容器 ========== */
+    .scene {
+      position: relative;
+      border-bottom: 2px solid rgba(255,255,255,0.06);
+    }
+
+    .scene-label {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 14px;
+      border-radius: 20px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    /* 问题区 — 100vh */
+    .scene-problem {
+      height: 100vh;
+      width: 100%;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 60px 20px 20px;
+    }
+
+    .scene-problem .scene-label {
+      background: rgba(198, 40, 40, 0.8);
+    }
+
+    /* 方案区 — 100dvh / --real-vh */
+    .scene-fixed {
+      height: 100vh;          /* 兜底 */
+      height: 100dvh;         /* 支持时覆盖 */
+      width: 100%;
+      background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 50%, #40916c 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 60px 20px 20px;
+    }
+
+    .scene-fixed .scene-label {
+      background: rgba(45, 106, 79, 0.9);
+    }
+
+    /* 方案区 — JS 动态 */
+    .scene-js {
+      width: 100%;
+      background: linear-gradient(135deg, #3c2a4a 0%, #5b3a6b 50%, #7b4a8b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 60px 20px 20px;
+    }
+
+    .scene-js .scene-label {
+      background: rgba(91, 58, 107, 0.9);
+    }
+
+    /* ========== 内容 ========== */
+    .icon-text {
+      font-size: 40px;
+      margin-bottom: 4px;
+    }
+
+    .big-text {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .sub-text {
+      font-size: 14px;
+      color: rgba(255,255,255,0.6);
+      text-align: center;
+      line-height: 1.5;
+      max-width: 280px;
+    }
+
+    .status-bar {
+      position: absolute;
+      top: 40px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      font-family: 'SF Mono', 'JetBrains Mono', monospace;
+    }
+
+    .vs-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .vs-badge.bad { background: rgba(198,40,40,0.3); color: #ef9a9a; }
+    .vs-badge.good { background: rgba(45,106,79,0.3); color: #a5d6a7; }
+
+    /* ========== 底部统计 ========== */
+    .stats {
+      padding: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(0,0,0,0.3);
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .stat-item {
+      padding: 8px 14px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px;
+      font-size: 12px;
+      text-align: center;
+      min-width: 100px;
+    }
+
+    .stat-item .stat-val {
+      display: block;
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 2px;
+      font-family: 'SF Mono', 'JetBrains Mono', monospace;
+    }
+
+    .stat-item .stat-label {
+      color: rgba(255,255,255,0.4);
+    }
+
+    /* ========== 操作提示 ========== */
+    .tip-bar {
+      padding: 14px 16px;
+      background: rgba(255,204,0,0.06);
+      border-top: 1px solid rgba(255,204,0,0.12);
+      text-align: center;
+      font-size: 13px;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.6;
+    }
+
+    .tip-bar strong {
+      color: #ffd700;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { opacity: 0.7; }
+    .btn-refresh { background: rgba(255,255,255,0.15); color: #fff; }
+    .btn-refresh:hover { background: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body>
+
+  <!-- ====== 说明 ====== -->
+  <div class="header">
+    <h1>📏 100vh 地址栏问题测试</h1>
+    <p>在 iOS Safari 上滚动观察地址栏收起/展开时的布局变化</p>
+    <div class="instruction">
+      <strong>🧪 测试方法：</strong><br>
+      1. 在 <strong>iOS Safari</strong> 中打开此页面<br>
+      2. 缓慢向下滚动，观察地址栏收起时的变化<br>
+      3. 注意「问题区」底部是否被地址栏遮挡／内容跳动<br>
+      4. 点击 <strong>「重测高度」</strong> 查看当前视口数据
+    </div>
+  </div>
+
+  <!-- ====== 问题区：纯 100vh ====== -->
+  <div class="scene scene-problem" id="problemScene">
+    <div class="scene-label">❌ 问题区 — height: 100vh</div>
+    <div class="status-bar">
+      <span id="problemStyle">100vh</span>
+      <span id="problemHeight">—</span>
+    </div>
+    <div class="icon-text">📵</div>
+    <div class="big-text">100vh</div>
+    <div class="sub-text">
+      地址栏收起时底部被截断<br>
+      地址栏展开时内容上移<br>
+      <span style="color:#ef9a9a;font-size:12px;">滚动时反复跳动 ⚠️</span>
+    </div>
+    <span class="vs-badge bad">❌ 有兼容问题</span>
+  </div>
+
+  <!-- ====== 方案区 1：100dvh ====== -->
+  <div class="scene scene-fixed" id="fixedScene">
+    <div class="scene-label">✅ 方案 — height: 100dvh</div>
+    <div class="status-bar">
+      <span id="fixedStyle">100dvh</span>
+      <span id="fixedHeight">—</span>
+    </div>
+    <div class="icon-text">📱</div>
+    <div class="big-text">100dvh</div>
+    <div class="sub-text">
+      动态视口高度，自动跟随地址栏<br>
+      <span style="font-size:12px;color:rgba(255,255,255,0.4);">
+        iOS 15.4+ / Chrome 108+
+      </span>
+    </div>
+    <span class="vs-badge good">✅ 地址栏安全</span>
+  </div>
+
+  <!-- ====== 方案区 2：JS 动态 ====== -->
+  <div class="scene scene-js" id="jsScene">
+    <div class="scene-label">🛠 方案二 — JS 动态 --real-vh</div>
+    <div class="status-bar">
+      <span id="jsStyle">--real-vh</span>
+      <span id="jsHeight">—</span>
+    </div>
+    <div class="icon-text">⚙️</div>
+    <div class="big-text" id="jsRealHeight">—</div>
+    <div class="sub-text">
+      window.innerHeight 动态计算<br>
+      <span style="font-size:12px;color:rgba(255,255,255,0.4);">
+        兼容所有浏览器 · 无抖动
+      </span>
+    </div>
+    <button class="btn btn-refresh" onclick="refreshHeights()">🔄 重测高度</button>
+    <span class="vs-badge good">✅ 兼容所有浏览器</span>
+  </div>
+
+  <!-- ====== 统计数据 ====== -->
+  <div class="stats" id="stats">
+    <div class="stat-item">
+      <span class="stat-label">window.innerHeight</span>
+      <span class="stat-val" id="statInnerHeight">—</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">window.outerHeight</span>
+      <span class="stat-val" id="statOuterHeight">—</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">screen.height</span>
+      <span class="stat-val" id="statScreenHeight">—</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">100dvh 支持</span>
+      <span class="stat-val" id="statDvh">—</span>
+    </div>
+  </div>
+
+  <!-- ====== 提示 ====== -->
+  <div class="tip-bar">
+    💡 <strong>滚动页面</strong>观察地址栏变化 |
+    绿色区域无跳动 = 方案有效 |
+    数据在 <strong>resize</strong> 时自动更新
+  </div>
+
+  <script>
+    function updateHeights() {
+      const innerH = window.innerHeight
+      const outerH = window.outerHeight
+      const screenH = window.screen?.height ?? '—'
+      const supportsDvh = CSS.supports('height', '100dvh')
+
+      // 更新各区域显示的高度
+      document.getElementById('problemHeight').textContent = innerH + 'px'
+      document.getElementById('fixedHeight').textContent = innerH + 'px'
+      document.getElementById('jsHeight').textContent = innerH + 'px'
+
+      // JS 方案区显示实际值
+      const jsScene = document.getElementById('jsScene')
+      jsScene.style.height = innerH + 'px'
+      document.getElementById('jsRealHeight').textContent = innerH + 'px'
+
+      // 统计数据
+      document.getElementById('statInnerHeight').textContent = innerH + 'px'
+      document.getElementById('statOuterHeight').textContent = (outerH || '—') + 'px'
+      document.getElementById('statScreenHeight').textContent = typeof screenH === 'number' ? screenH + 'px' : screenH
+      document.getElementById('statDvh').textContent = supportsDvh ? '✅' : '❌'
+    }
+
+    function refreshHeights() {
+      updateHeights()
+      // 闪烁反馈
+      const btn = document.querySelector('.btn-refresh')
+      btn.textContent = '✅ 已更新'
+      setTimeout(() => { btn.textContent = '🔄 重测高度' }, 1000)
+    }
+
+    // 初始更新
+    updateHeights()
+
+    // 监听 resize（地址栏收起/展开会触发）
+    let resizeTimer
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(updateHeights, 100)
+    })
+
+    // 横竖屏切换
+    window.addEventListener('orientationchange', () => {
+      setTimeout(updateHeights, 200)
+    })
+  </script>
+
+</body>
+</html>

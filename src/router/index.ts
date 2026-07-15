@@ -109,6 +109,11 @@ const router = createRouter({
       name: 'es6-features',
       component: () => import('../views/es6-features/Demo.vue'),
     },
+    {
+      path: '/compatibility',
+      name: 'compatibility',
+      component: () => import('../views/compatibility/Demo.vue'),
+    },
   ],
 })
 
