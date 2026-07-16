@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '')
 const modules = [
   {
     path: '/websocket',
@@ -109,44 +108,6 @@ const modules = [
     desc: 'SVGA Canvas 渲染 vs VAP WebGL 渲染，动效播放能力对比展示',
     done: true,
   },
-  {
-    path: '/flex-layout',
-    title: 'Flexbox 布局',
-    desc: '弹性项目控制、排列对齐、常见布局模式，交互式学习 CSS Flexbox',
-    done: true,
-  },
-  {
-    path: '/es6-features',
-    title: 'ES6+ 新特性展示',
-    desc: '箭头函数、解构、Promise、Proxy、Class 等 ES2015~ES2023 特性交互演示',
-    done: true,
-  },
-  {
-    path: '/compatibility',
-    title: '兼容性处理实战',
-    desc: '特性检测、Polyfill 实现、优雅降级、CSS/平台/事件/网络/存储兼容，22 个场景交互模拟',
-    done: true,
-  },
-  {
-    path: '/webgl',
-    title: 'WebGL 图形渲染',
-    desc: '原生 WebGL API vs Three.js，着色器、3D 场景、光照材质动画效果交互展示',
-    done: true,
-  },
-  {
-    path: '/100vh-test.html',
-    title: '100vh 地址栏测试',
-    desc: '独立测试页：在 iOS Safari 中滚动观察 100vh 地址栏收起/展开时的布局变化',
-    done: true,
-    external: true,
-  },
-  {
-    path: '/keyboard-test.html',
-    title: '移动端键盘兼容测试',
-    desc: 'fixed 底部栏遮挡、visualViewport、IME 组合输入、焦点滚动 — 支持模拟键盘模式，桌面也能测试',
-    done: true,
-    external: true,
-  },
 ]
 </script>
 
@@ -159,7 +120,7 @@ const modules = [
 
     <div class="grid">
       <router-link
-        v-for="m in modules.filter(m => !m.external)"
+        v-for="m in modules"
         :key="m.path"
         :to="m.path"
         class="card"
@@ -172,21 +133,6 @@ const modules = [
         <h2>{{ m.title }}</h2>
         <p>{{ m.desc }}</p>
       </router-link>
-
-      <a
-        v-for="m in modules.filter(m => m.external)"
-        :key="m.path"
-        :href="baseUrl + m.path"
-        class="card"
-      >
-        <div class="card-header">
-          <span class="badge" :class="{ done: m.done }">
-            {{ m.done ? '✓' : '○' }}
-          </span>
-        </div>
-        <h2>{{ m.title }}</h2>
-        <p>{{ m.desc }}</p>
-      </a>
 
       <div v-for="n in 1" :key="'empty-' + n" class="card placeholder">
         <h2>即将上线</h2>

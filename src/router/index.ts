@@ -1,8 +1,8 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   routes: [
     {
       path: '/',
@@ -98,26 +98,6 @@ const router = createRouter({
       path: '/animation-player',
       name: 'animation-player',
       component: () => import('../views/animation-player/Demo.vue'),
-    },
-    {
-      path: '/flex-layout',
-      name: 'flex-layout',
-      component: () => import('../views/flex-layout/Demo.vue'),
-    },
-    {
-      path: '/es6-features',
-      name: 'es6-features',
-      component: () => import('../views/es6-features/Demo.vue'),
-    },
-    {
-      path: '/compatibility',
-      name: 'compatibility',
-      component: () => import('../views/compatibility/Demo.vue'),
-    },
-    {
-      path: '/webgl',
-      name: 'webgl',
-      component: () => import('../views/webgl/Demo.vue'),
     },
   ],
 })
