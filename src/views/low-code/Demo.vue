@@ -9,7 +9,7 @@
  * [观察者模式 / Observer Pattern] 属性变更自动同步画布预览
  */
 
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, h } from 'vue'
 import { useLowCodePage, type ComponentCategory } from '../../composables/useLowCodePage'
 
 const {
@@ -310,8 +310,6 @@ const inputStyle = {
   width: '100%' as const,
   boxSizing: 'border-box' as const,
 }
-
-import { h } from 'vue'
 </script>
 
 <template>

@@ -108,6 +108,12 @@ const modules = [
     desc: 'SVGA Canvas 渲染 vs VAP WebGL 渲染，动效播放能力对比展示',
     done: true,
   },
+  {
+    path: '/low-code',
+    title: '低代码活动页面配置平台',
+    desc: '可视化拖拽搭建活动页面、组件属性配置、实时预览、JSON 导入导出',
+    done: true,
+  },
 ]
 </script>
 

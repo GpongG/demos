@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '../views/Home.vue'
 
+// base 必须与 vite.config.ts 中的 base ('/demos/') 保持一致，
+// 否则访问 /demos/xxx 时 vue-router 无法匹配路由，页面会白屏
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory('/demos/'),
   routes: [
     {
       path: '/',
@@ -98,6 +100,11 @@ const router = createRouter({
       path: '/animation-player',
       name: 'animation-player',
       component: () => import('../views/animation-player/Demo.vue'),
+    },
+    {
+      path: '/low-code',
+      name: 'low-code',
+      component: () => import('../views/low-code/Demo.vue'),
     },
   ],
 })

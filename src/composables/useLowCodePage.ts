@@ -6,7 +6,7 @@
  * [备忘录模式 / Memento Pattern] 撤销/重做历史栈
  */
 
-import { ref, computed, watch, shallowRef, triggerRef } from 'vue'
+import { ref, computed, triggerRef } from 'vue'
 
 // ======== 类型定义 ========
 
